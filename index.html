@@ -872,7 +872,7 @@ function renderDash(){
   const accs=yy.accounts||[];
   const nowMi=(year===String(new Date().getFullYear()))?new Date().getMonth():11;
   const rendite=depotRendite(yy,nowMi);
-  const nw=accs.reduce((a,ac)=>a+acctSaldoAt(ac,nowMi),0)+rendite;
+  const nw=accs.reduce((a,ac)=>a+acctSaldoNow(ac,nowMi),0)+rendite;
   const nwStart=accs.reduce((a,ac)=>a+(ac.start||0),0);
   const gespart=accs.filter(ac=>!isSparquoteExcludedName(ac.name)).reduce((a,ac)=>a+acctGespart(ac),0);
   const lohnJahr=yy.lohnJahr||Math.round(c.inc*13);
@@ -883,7 +883,7 @@ function renderDash(){
   const fSum=fixFireTotal(yy.fixkosten||{})+ccAnnualEstimate(yy)+(fire.items||[]).reduce((a,i)=>a+(i.value||0),0);
   const noetig=fire.entnahmerate?fSum/fire.entnahmerate:0;
   const notAcc=findNotAcc(accs);
-  const notSaldo=notAcc?acctSaldoAt(notAcc,nowMi):0;
+  const notSaldo=notAcc?acctSaldoNow(notAcc,nowMi):0;
   const notZiel=settings.notgroschenZiel||30000;
   const projRendite=settings.projRendite||0;
   const projYears=Math.max(1,Math.min(60,settings.projYears||20));
@@ -892,7 +892,7 @@ function renderDash(){
   // da dort real kaum Zins/Rendite anfällt. Basis ist der heutige Stand (nicht die
   // Jahresend-Prognose), damit die Hochrechnung mit dem realen Kontostand übereinstimmt.
   const projDepotAccs=findDepotAccs(accs);
-  const projDepotToday=projDepotAccs.reduce((a,ac)=>a+acctSaldoAt(ac,nowMi),0)+rendite;
+  const projDepotToday=projDepotAccs.reduce((a,ac)=>a+acctSaldoNow(ac,nowMi),0)+rendite;
   const projOtherToday=nw-projDepotToday;
   const projDepotGespart=projDepotAccs.reduce((a,ac)=>a+acctGespart(ac),0);
   const projOtherGespart=gespart-projDepotGespart;
@@ -920,6 +920,7 @@ function renderDash(){
     '<div class="dashCell"><div class="cap">Zuwachs bis heute</div>'+
       '<div class="val num '+(nw-nwStart<0?'neg':'pos')+'">'+fmt(nw-nwStart)+'</div></div>'+
     '</div>';
+  if(nowMi===11&&accs.some(ac=>lohn13For(ac))&&lohn13Pending()) h+='<p class="hint" style="margin:6px 6px 0">Ohne 13. Lohn – wird erst ab dem '+lohn13Day()+'.12. mitgezählt (Tag einstellbar im Lohn-Tab).</p>';
   if(rendite) h+='<p class="hint" style="margin:6px 6px 0">Im Nettowert enthalten: Depot-Kursgewinn/-verlust '+
     '<b class="num '+(rendite<0?'neg':'pos')+'">'+fmt(rendite)+'</b> (Stand letzter erfasster Depotwert, siehe Investitionen → Depot-Wertentwicklung).</p>';
   h+='<div class="card" style="margin-top:12px"><h3>Sparquote '+year+'</h3>'+
@@ -1190,6 +1191,18 @@ function depotRendite(yy,uptoMi){
 }
 // Saldo eines Kontos am Ende von Monat mi (0-11), inkl. 13. Monatslohn ab Dezember
 function acctSaldoAt(a,mi){ const s=accountSaldi(a)[mi]; return mi===11?s+lohn13For(a):s; }
+// Tag im Dezember, an dem der 13. Lohn eingeht (Standard: 10.12., einstellbar im Lohn-Tab)
+function lohn13Day(){ const d=Math.round(settings.lohn13Day); return d>=1&&d<=31?d:10; }
+// Solange der Auszahlungstag noch nicht erreicht ist, ist der 13. Lohn im "Stand heute"
+// noch nicht auf dem Konto. Die Jahresend-Prognose (Konten-Tab, Übertrag) rechnet ihn dagegen mit.
+function lohn13Pending(){
+  const now=new Date(); const y=now.getFullYear();
+  if(+year>y) return true;
+  if(+year<y) return false;
+  return now.getMonth()<11||now.getDate()<lohn13Day();
+}
+// Saldo "Stand heute": wie acctSaldoAt, aber ein noch nicht eingegangener 13. Lohn zählt nicht
+function acctSaldoNow(a,mi){ const s=accountSaldi(a)[mi]; return mi===11&&!lohn13Pending()?s+lohn13For(a):s; }
 function renderKonten(){
   if(!years[year]){renderMonat();$('tabKonten').innerHTML=$('tabMonat').innerHTML;return;}
   const accs=Y().accounts||[];
@@ -1549,6 +1562,8 @@ function nettoSection(){
     '<div class="statLine"><span>13. Monatslohn ('+fmt(c.n13)+') ins Sparkonto Dezember buchen'+
     (n.lohn13Applied?'<br><span class="hint">Zuletzt gebucht: '+fmt(n.lohn13Applied)+' in „'+esc(n.lohn13Konto||'')+'“</span>':'')+'</span>'+
     '<button class="miniBtn ghost" data-act="lohn13ToKonto">Übernehmen</button></div>'+
+    '<div class="statLine"><span>13. Lohn kommt am (Tag im Dezember)<br><span class="hint">Davor zählt er im Nettowert der Übersicht noch nicht; die Jahresend-Prognose im Konten-Tab enthält ihn immer</span></span>'+
+    '<b><input data-scope="settings" data-path="lohn13Day" data-kind="int" value="'+lohn13Day()+'" style="width:60px"></b></div>'+
     '<p class="hint" style="margin-top:6px">Prozent-Abzüge direkt in % eintragen (z. B. 5.3), '+
     'gerundet auf 5 Rappen. Fixbeträge (PK-BVG) gelten nur für die 12 Monatslöhne.</p></div>';
   h+='<div class="card"><h3>BVG-Pensionskasse</h3>'+
@@ -1695,9 +1710,9 @@ function renderFireTab(){
   const nowMi2=(year===String(new Date().getFullYear()))?new Date().getMonth():11;
   const accs2=yy.accounts||[];
   const rendite2=depotRendite(yy,nowMi2);
-  const nw2=accs2.reduce((a,ac)=>a+acctSaldoAt(ac,nowMi2),0)+rendite2;
+  const nw2=accs2.reduce((a,ac)=>a+acctSaldoNow(ac,nowMi2),0)+rendite2;
   const depotAccs2=findDepotAccs(accs2);
-  const depotToday2=depotAccs2.reduce((a,ac)=>a+acctSaldoAt(ac,nowMi2),0)+rendite2;
+  const depotToday2=depotAccs2.reduce((a,ac)=>a+acctSaldoNow(ac,nowMi2),0)+rendite2;
   const otherToday2=nw2-depotToday2;
   const depotGespart2=depotAccs2.reduce((a,ac)=>a+acctGespart(ac),0);
   const otherGespart2=accs2.reduce((a,ac)=>a+acctGespart(ac),0)-depotGespart2;

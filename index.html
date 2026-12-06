@@ -1111,6 +1111,10 @@ function accountSaldi(a){
     }
   }
   saldi.usedProg=prog; saldi.waiting=wait;
+  // Jahresende-Prognose: ein wegen Tages-Sperre noch ausstehender Dezember passiert bis Jahresende
+  // sicher (am Transfertag) und gehört deshalb in die Jahresend-Zahl, auch wenn er im
+  // "Stand heute"-Saldo von Dezember noch nicht steht.
+  saldi.yearEnd=Math.round((run+deferred)*100)/100;
   return saldi;
 }
 function lohn13For(a){ return Y().netto?.lohn13Konto===a.name?(Y().netto.lohn13Applied||0):0; }
@@ -1186,11 +1190,11 @@ function depotRendite(yy,uptoMi){
   const dw=yy.depotwerte||[];
   let lastWertMi=-1; dw.forEach((w,mi)=>{ if(w!=null&&(uptoMi==null||mi<=uptoMi)) lastWertMi=mi; });
   if(lastWertMi<0) return 0;
-  const saldoAtWert=depotAccs.reduce((a,ac)=>a+acctSaldoAt(ac,lastWertMi),0);
+  const saldoAtWert=depotAccs.reduce((a,ac)=>a+acctSaldoNow(ac,lastWertMi),0);
   return Math.round((dw[lastWertMi]-saldoAtWert)*100)/100;
 }
 // Saldo eines Kontos am Ende von Monat mi (0-11), inkl. 13. Monatslohn ab Dezember
-function acctSaldoAt(a,mi){ const s=accountSaldi(a)[mi]; return mi===11?s+lohn13For(a):s; }
+function acctSaldoAt(a,mi){ const sa=accountSaldi(a); return mi===11?sa.yearEnd+lohn13For(a):sa[mi]; }
 // Tag im Dezember, an dem der 13. Lohn eingeht (Standard: 10.12., einstellbar im Lohn-Tab)
 function lohn13Day(){ const d=Math.round(settings.lohn13Day); return d>=1&&d<=31?d:10; }
 // Solange der Auszahlungstag noch nicht erreicht ist, ist der 13. Lohn im "Stand heute"
@@ -1226,7 +1230,7 @@ function renderKonten(){
   accs.forEach((a,ai)=>{
     const l13=lohn13For(a);
     const saldi=accountSaldi(a);
-    const decFinal=saldi[11]+l13;
+    const decFinal=saldi.yearEnd+l13;
     const plusEffSum=(a.months||[]).reduce((x,m)=>x+((m.plus||0)||(m.prognose!=null?m.prognose:0)),0);
     const minusSum=(a.months||[]).reduce((x,m)=>x+(m.minus||0),0);
     const netto=plusEffSum-minusSum+l13;

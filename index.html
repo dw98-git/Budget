@@ -591,6 +591,7 @@ async function loadAll(){
   const ys=Object.keys(years).sort();
   if(ys.length && !years[year]) year=ys[ys.length-1];
   migrateDayLock();
+  migrateUmfragen();
   renderYear();
 }
 // Tages-Sperre war früher für Notgroschen-/Depot-Konten automatisch aktiv.
@@ -1502,35 +1503,57 @@ function renderKK(){
 }
 
 /* ================= UMFRAGEN (Nebeneinkommen) ================= */
-// Pro Jahr: yy.umfragen = [{label, months:[{v,g}×12]}]; v = per Überweisung,
-// g = in Form von Geschenkkarten (beides im selben Monat möglich). Beträge liegen als Objekt
+// Die Anbieter-Liste gilt für alle Jahre: settings.umfAnbieter = [{id,label}].
+// Beträge pro Jahr: yy.umfragen = [{id, months:[{v,g}×12]}] in derselben
+// Reihenfolge wie die Anbieter-Liste; v = per Überweisung, g = in Form von
+// Geschenkkarten (beides im selben Monat möglich). Beträge liegen als Objekt
 // vor, damit Formel/Kommentar (z.B. mehrere Auszahlungen "=5+12.5") wie bei
 // den übrigen Beträgen funktionieren.
 const umfMonths=()=>MONTHS.map(()=>({v:0,g:0}));
+const umfNewId=()=>'u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+// Einmalige Migration: früher hatte jedes Jahr seine eigene Anbieter-Liste
+// (nur mit Namen). Diese werden nach Name zu einer gemeinsamen Liste vereint.
+function migrateUmfragen(){
+  if(Array.isArray(settings.umfAnbieter)) return;
+  const list=[], byName={};
+  Object.keys(years).sort().forEach(k=>{
+    const arr=years[k].umfragen; if(!Array.isArray(arr)||!arr.length) return;
+    arr.forEach(e=>{
+      const n=(e.label||'').trim()||'Ohne Name';
+      if(!byName[n]){ byName[n]={id:umfNewId(),label:n}; list.push(byName[n]); }
+      e.id=byName[n].id; delete e.label;
+    });
+    save(k);
+  });
+  settings.umfAnbieter=list; save('settings');
+}
+// Bringt die Beträge eines Jahres in Einklang mit der gemeinsamen Anbieter-Liste
 function umfragenOf(yy){
-  if(!Array.isArray(yy.umfragen)){
-    // Neue Jahre übernehmen die Anbieter (ohne Beträge) aus dem letzten Jahr davor
-    const prev=Object.keys(years).filter(k=>+k<+year&&Array.isArray(years[k].umfragen)&&years[k].umfragen.length).sort().pop();
-    yy.umfragen=prev?years[prev].umfragen.map(a=>({label:a.label,months:umfMonths()})):[];
-  }
-  yy.umfragen.forEach(a=>{ if(!Array.isArray(a.months)||a.months.length!==12) a.months=umfMonths(); });
+  const anb=settings.umfAnbieter=settings.umfAnbieter||[];
+  const old=Array.isArray(yy.umfragen)?yy.umfragen:[];
+  yy.umfragen=anb.map(a=>{
+    const e=old.find(x=>x.id===a.id)||{id:a.id,months:umfMonths()};
+    if(!Array.isArray(e.months)||e.months.length!==12) e.months=umfMonths();
+    return e;
+  });
   return yy.umfragen;
 }
 const umfAnbieterUeb=a=>(a.months||[]).reduce((x,m)=>x+(m&&m.v||0),0);
 const umfAnbieterGk=a=>(a.months||[]).reduce((x,m)=>x+(m&&m.g||0),0);
 const umfAnbieterTotal=a=>umfAnbieterUeb(a)+umfAnbieterGk(a);
 function umfragenTotalYear(yy){ return Array.isArray(yy?.umfragen)?yy.umfragen.reduce((x,a)=>x+umfAnbieterTotal(a),0):0; }
+const umfLabel=id=>((settings.umfAnbieter||[]).find(a=>a.id===id)?.label||'').trim()||'Ohne Name';
 function renderUmfragen(){
   const yy=Y(); const list=umfragenOf(yy);
   const tot=umfragenTotalYear(yy);
   const monthTot=MONTHS.map((_,mi)=>list.reduce((x,a)=>x+(a.months[mi].v||0)+(a.months[mi].g||0),0));
   const ueb=list.reduce((x,a)=>x+umfAnbieterUeb(a),0), gk=list.reduce((x,a)=>x+umfAnbieterGk(a),0);
   const filled=monthTot.filter(v=>v>0).length;
-  // Total seit Beginn über alle Jahre, pro Anbieter (nach Name zusammengefasst)
+  // Total seit Beginn über alle Jahre, pro Anbieter
   const allTime={}; let allTot=0, allUeb=0, allGk=0;
   Object.keys(years).sort().forEach(k=>(years[k].umfragen||[]).forEach(a=>{
-    const t=umfAnbieterTotal(a); const n=(a.label||'').trim()||'Ohne Name';
-    allTime[n]=(allTime[n]||0)+t; allTot+=t; allUeb+=umfAnbieterUeb(a); allGk+=umfAnbieterGk(a); }));
+    const t=umfAnbieterTotal(a);
+    allTime[a.id]=(allTime[a.id]||0)+t; allTot+=t; allUeb+=umfAnbieterUeb(a); allGk+=umfAnbieterGk(a); }));
   const pct=(x,t)=>t?' ('+Math.round(x/t*100)+' %)':'';
   let h='<div class="dashGrid">'+
     '<div class="dashCell"><div class="cap">Total '+year+'</div><div class="val num pos"><span class="dblRule">'+fmt(tot)+'</span></div></div>'+
@@ -1547,18 +1570,19 @@ function renderUmfragen(){
   if(!list.length&&!allTot) h+='<p class="hint">Noch keine Anbieter erfasst. Füge unten deinen ersten Umfrage-Anbieter hinzu.</p>';
   else{
     h+='<table class="ledger"><thead><tr><th>Anbieter</th><th>Überw.</th><th>Geschenkk.</th><th>'+year+'</th><th>Seit Beginn</th></tr></thead><tbody>';
-    const names=[...new Set([...list.map(a=>(a.label||'').trim()||'Ohne Name'),...Object.keys(allTime)])];
-    names.forEach(n=>{
-      const la=list.filter(a=>((a.label||'').trim()||'Ohne Name')===n);
-      const yu=la.reduce((x,a)=>x+umfAnbieterUeb(a),0), yg=la.reduce((x,a)=>x+umfAnbieterGk(a),0);
-      h+='<tr><td>'+esc(n)+'</td><td class="num">'+fmt(yu)+'</td><td class="num">'+fmt(yg)+'</td><td class="num">'+fmt(yu+yg)+'</td><td class="num">'+fmt(allTime[n]||0)+'</td></tr>';
+    list.forEach(a=>{
+      const yu=umfAnbieterUeb(a), yg=umfAnbieterGk(a);
+      h+='<tr><td>'+esc(umfLabel(a.id))+'</td><td class="num">'+fmt(yu)+'</td><td class="num">'+fmt(yg)+'</td><td class="num">'+fmt(yu+yg)+'</td><td class="num">'+fmt(allTime[a.id]||0)+'</td></tr>';
     });
     h+='<tr class="sumRow"><td>Total</td><td class="num">'+fmt(ueb)+'</td><td class="num">'+fmt(gk)+'</td><td class="num"><span class="dblRule">'+fmt(tot)+'</span></td><td class="num">'+fmt(allTot)+'</td></tr></tbody></table>';
   }
   h+='<p class="hint" style="margin-top:8px">Das Jahrestotal wird in der Übersicht separat zum Jahreslohn addiert und fliesst in die Sparquote ein.</p></div>';
   list.forEach((a,ai)=>{
-    h+='<div class="card"><div class="cardHeadRow"><h3 style="flex:1">'+inp('umfragen.'+ai+'.label',a.label,{lab:1,kind:'text'})+'</h3>'+
-      reorderBtns('umfragen',ai,list.length)+'</div>'+
+    h+='<div class="card"><div class="cardHeadRow"><h3 style="flex:1"><div class="labEdit" contenteditable="plaintext-only" data-scope="settings" data-path="umfAnbieter.'+ai+'.label" data-kind="text">'+esc(settings.umfAnbieter[ai].label||'')+'</div></h3>'+
+      '<span class="reorderGrp">'+
+      '<button class="rowDel" data-act="umfMove" data-i="'+ai+'" data-dir="-1" '+(ai===0?'disabled':'')+'>↑</button>'+
+      '<button class="rowDel" data-act="umfMove" data-i="'+ai+'" data-dir="1" '+(ai===list.length-1?'disabled':'')+'>↓</button>'+
+      '<button class="rowDel" data-act="umfDel" data-i="'+ai+'">✕</button></span></div>'+
       '<table class="ledger"><thead><tr><th>Monat</th><th>Überweisung</th><th>Geschenkkarte</th></tr></thead><tbody>';
     MONTHS.forEach((M,mi)=>{
       h+='<tr><td class="mCol">'+M.slice(0,3)+'</td><td>'+inp('umfragen.'+ai+'.months.'+mi+'.v',a.months[mi].v||'',{memo:1})+'</td>'+
@@ -1568,7 +1592,7 @@ function renderUmfragen(){
       '<tr class="sumRow"><td style="white-space:nowrap">Total '+year+'</td><td class="num" colspan="2"><span class="dblRule">'+fmt(umfAnbieterTotal(a))+'</span></td></tr></tbody></table></div>';
   });
   h+='<div class="card"><button class="miniBtn" data-act="addUmfrage">＋ Anbieter hinzufügen</button>'+
-    '<p class="hint" style="margin-top:8px">Mehrere Auszahlungen im selben Monat kannst du als Formel eingeben, z.B. <b>=5+12.50</b>, oder über das Notiz-Symbol kommentieren.</p></div>';
+    '<p class="hint" style="margin-top:8px">Die Anbieter gelten für alle Jahre (hinzufügen, umbenennen und löschen wirkt überall), die Beträge sind pro Jahr. Mehrere Auszahlungen im selben Monat kannst du als Formel eingeben, z.B. <b>=5+12.50</b>, oder über das Notiz-Symbol kommentieren.</p></div>';
   $('tabUmfragen').innerHTML=h;
 }
 
@@ -1967,9 +1991,19 @@ async function handleAction(d){
       (settings.templates[d.pool]=settings.templates[d.pool]||[]).push({label:'Neu',value:0});
       save('settings'); renderTab(); return;
     case 'delTpl': settings.templates[d.pool].splice(+d.i,1); save('settings'); renderTab(); return;
-    case 'del': if(d.p==='umfragen'&&!confirm('Anbieter „'+(yy.umfragen[+d.i]?.label||'')+'“ mit allen Beträgen in '+year+' löschen?')) return;
-      getPath(yy,d.p).splice(+d.i,1); break;
-    case 'addUmfrage': umfragenOf(yy).push({label:'Neuer Anbieter',months:umfMonths()}); break;
+    case 'del': getPath(yy,d.p).splice(+d.i,1); break;
+    case 'addUmfrage': (settings.umfAnbieter=settings.umfAnbieter||[]).push({id:umfNewId(),label:'Neuer Anbieter'});
+      save('settings'); renderTab(); return;
+    case 'umfMove': { const arr=settings.umfAnbieter||[]; const i=+d.i, j=i+(+d.dir);
+      if(j<0||j>=arr.length) return; const t=arr[i]; arr[i]=arr[j]; arr[j]=t;
+      save('settings'); umfragenOf(yy); save(year); renderTab(); return; }
+    case 'umfDel': { const a=(settings.umfAnbieter||[])[+d.i]; if(!a) return;
+      let sum=0; Object.values(years).forEach(y=>(y.umfragen||[]).forEach(e=>{ if(e.id===a.id) sum+=umfAnbieterTotal(e); }));
+      if(!confirm('Anbieter „'+(a.label||'')+'“ in allen Jahren löschen?'+(sum?'\n\nDabei gehen insgesamt '+fmt(sum)+' an erfassten Beträgen verloren.':''))) return;
+      settings.umfAnbieter.splice(+d.i,1); save('settings');
+      Object.keys(years).forEach(k=>{ const arr=years[k].umfragen;
+        if(Array.isArray(arr)&&arr.some(e=>e.id===a.id)){ years[k].umfragen=arr.filter(e=>e.id!==a.id); save(k); } });
+      toast('„'+(a.label||'')+'“ gelöscht'); renderTab(); return; }
     case 'moveUp': { const arr=getPath(yy,d.p); const i=+d.i;
       if(i>0){ const t=arr[i-1]; arr[i-1]=arr[i]; arr[i]=t; } else return; break; }
     case 'moveDown': { const arr=getPath(yy,d.p); const i=+d.i;

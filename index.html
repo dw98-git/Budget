@@ -366,6 +366,7 @@ table.ledger td input.hasF{border-style:dashed;border-color:var(--primary)}
     <button data-tab="tabFix"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21C12 21 5.5 14.5 5.5 9.5A6.5 6.5 0 1 1 18.5 9.5C18.5 14.5 12 21 12 21Z"/></svg>Fixkosten</button>
     <button data-tab="tabKK"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10H21"/></svg>Karten</button>
     <button data-tab="tabLohn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Lohn</button>
+    <button data-tab="tabUmfragen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4V3H15V4"/><path d="M8.5 11L10.5 13L15.5 8.5"/><path d="M8.5 17H15.5"/></svg>Umfragen</button>
     <div class="drawerDivider"></div>
     <button data-tab="tabInv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17L9.5 10.5L13.5 14.5L21 6.5"/><path d="M14.5 6.5H21V13"/></svg>Investitionen</button>
     <button data-tab="tabFire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5C12 2.5 6.5 9 6.5 14A5.5 5.5 0 0 0 17.5 14C17.5 11.2 15.5 9.2 14.5 7.2C14.5 9.2 12.5 9.2 12.5 7.2C12.5 5.2 12 2.5 12 2.5Z"/></svg>FIRE</button>
@@ -379,6 +380,7 @@ table.ledger td input.hasF{border-style:dashed;border-color:var(--primary)}
     <button data-tab="tabFix"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21C12 21 5.5 14.5 5.5 9.5A6.5 6.5 0 1 1 18.5 9.5C18.5 14.5 12 21 12 21Z"/></svg>Fixkosten</button>
     <button data-tab="tabKK"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10H21"/></svg>Karten</button>
     <button data-tab="tabLohn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Lohn</button>
+    <button data-tab="tabUmfragen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4V3H15V4"/><path d="M8.5 11L10.5 13L15.5 8.5"/><path d="M8.5 17H15.5"/></svg>Umfragen</button>
     <div class="sidebarDivider"></div>
     <button data-tab="tabInv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17L9.5 10.5L13.5 14.5L21 6.5"/><path d="M14.5 6.5H21V13"/></svg>Investitionen</button>
     <button data-tab="tabFire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5C12 2.5 6.5 9 6.5 14A5.5 5.5 0 0 0 17.5 14C17.5 11.2 15.5 9.2 14.5 7.2C14.5 9.2 12.5 9.2 12.5 7.2C12.5 5.2 12 2.5 12 2.5Z"/></svg>FIRE</button>
@@ -391,6 +393,7 @@ table.ledger td input.hasF{border-style:dashed;border-color:var(--primary)}
     <section id="tabFix" class="hidden"></section>
     <section id="tabKK" class="hidden"></section>
     <section id="tabLohn" class="hidden"></section>
+    <section id="tabUmfragen" class="hidden"></section>
     <section id="tabInv" class="hidden"></section>
     <section id="tabFire" class="hidden"></section>
     <section id="tabSettings" class="hidden"></section>
@@ -663,7 +666,7 @@ $('yNext').onclick=()=>{year=String(+year+1);renderYear();};
 let activeTab='tabDash';
 let openAccOptions=new Set(); // rein lokaler UI-Zustand (nicht gespeichert): welche Konto-Optionsmenüs offen sind
 let openFixMonths=new Set(); // rein lokaler UI-Zustand: welche Fixkosten-Positionen ihre Monats-Zuordnung offen zeigen
-const TAB_IDS=['tabDash','tabMonat','tabKonten','tabFix','tabKK','tabLohn','tabInv','tabFire','tabSettings'];
+const TAB_IDS=['tabDash','tabMonat','tabKonten','tabFix','tabKK','tabLohn','tabUmfragen','tabInv','tabFire','tabSettings'];
 const NAV_BTN_SEL='nav.tabs button, .sidebar button, .drawer button';
 document.querySelectorAll(NAV_BTN_SEL).forEach(b=>b.onclick=()=>{
   document.querySelectorAll(NAV_BTN_SEL).forEach(x=>x.classList.remove('on'));
@@ -689,6 +692,7 @@ function renderTab(){
   else if(activeTab==='tabFix')renderFix();
   else if(activeTab==='tabKK')renderKK();
   else if(activeTab==='tabLohn')renderLohn();
+  else if(activeTab==='tabUmfragen')renderUmfragen();
   else if(activeTab==='tabInv')renderInv();
   else if(activeTab==='tabFire')renderFireTab();
   else renderSettings();
@@ -877,7 +881,9 @@ function renderDash(){
   const gespart=accs.filter(ac=>!isSparquoteExcludedName(ac.name)).reduce((a,ac)=>a+acctGespart(ac),0);
   const lohnJahr=yy.lohnJahr||Math.round(c.inc*13);
   const bonus=yy.bonus||0, bonusIncl=!!yy.bonusIncl;
-  const lohnEffektiv=lohnJahr+(bonusIncl?bonus:0);
+  const umfragenJahr=umfragenTotalYear(yy);
+  const einkommenTotal=lohnJahr+umfragenJahr;
+  const lohnEffektiv=einkommenTotal+(bonusIncl?bonus:0);
   const sparquote=lohnEffektiv?gespart/lohnEffektiv*100:0;
   const fire=settings.fire||{};
   const fSum=fixFireTotal(yy.fixkosten||{})+ccAnnualEstimate(yy)+(fire.items||[]).reduce((a,i)=>a+(i.value||0),0);
@@ -926,6 +932,8 @@ function renderDash(){
   h+='<div class="card" style="margin-top:12px"><h3>Sparquote '+year+'</h3>'+
     '<div class="statLine"><span>Gespart (alle Konten, ＋ − −, inkl. 13. Lohn falls gebucht)</span><b class="num pos">'+fmt(gespart)+'</b></div>'+
     '<div class="statLine"><span>Jahreslohn (editierbar)</span><b>'+inp('lohnJahr',lohnJahr)+'</b></div>'+
+    '<div class="statLine"><span>＋ Nebeneinkommen Umfragen<br><span class="hint">separat erfasst im Tab Umfragen</span></span><b class="num pos">'+fmt(umfragenJahr)+'</b></div>'+
+    '<div class="statLine"><span>Einkommen total (Lohn ＋ Umfragen)</span><b class="num">'+fmt(einkommenTotal)+'</b></div>'+
     '<div class="statLine"><span>Bonus (optional, nicht garantiert)</span><b>'+inp('bonus',bonus)+'</b></div>'+
     '<div class="statLine"><span>Bonus zur Sparquote hinzurechnen</span>'+
     '<label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">'+
@@ -963,7 +971,7 @@ function renderDash(){
     '<p><b>Mögliches Sparen</b> = Restguthaben − '+fmt(settings.lohnkontoZiel||4000)+' Lohnkonto-Ziel (Regel 1).</p>'+
     '<p><b>Nettowert</b> = Summe der Salden aller Konten im aktuellen Monat. Jeder Saldo = Start + kumulierte ＋ − kumulierte −; solange kein echter ＋-Wert erfasst ist, wird die Prognose verwendet.</p>'+
     '<p><b>Zuwachs bis heute</b> = Nettowert aktuell (Stand heute) − Summe der Konten-Startsalden. Das ist ein anderer Wert als «Zuwachs Jahresende (Prognose)» im Konten-Tab, welcher den ganzen Jahresverlauf inkl. Prognose für noch nicht erreichte Monate hochrechnet.</p>'+
-    '<p><b>Sparquote</b> = Gespartes ÷ Jahreslohn (optional + Bonus). Gespartes = Summe (＋ minus −) über alle Konten fürs ganze Jahr (inkl. Prognose für Monate ohne echten Wert) und 13. Lohn falls gebucht, aber <b>ohne</b> Depot-Rendite. «Zuwachs Jahresende (Prognose)» im Konten-Tab = Gespartes + Depot-Rendite. Jahreslohn editierbar oder per Button aus dem Lohn-Tab.</p>'+
+    '<p><b>Sparquote</b> = Gespartes ÷ (Jahreslohn + Umfragen-Einnahmen des Jahres, optional + Bonus). Die Umfragen-Einnahmen werden separat im Tab Umfragen erfasst; da sie bereits in den Konten-Einzahlungen stecken, erhöhen sie nur das Einkommen, nicht das Gespartes. Gespartes = Summe (＋ minus −) über alle Konten fürs ganze Jahr (inkl. Prognose für Monate ohne echten Wert) und 13. Lohn falls gebucht, aber <b>ohne</b> Depot-Rendite. «Zuwachs Jahresende (Prognose)» im Konten-Tab = Gespartes + Depot-Rendite. Jahreslohn editierbar oder per Button aus dem Lohn-Tab.</p>'+
     '<p><b>Notgroschen</b> = Saldo des Sparkontos (erkannt am Namen, ohne «Steuern») gegen das Ziel '+fmt(settings.notgroschenZiel||30000)+'; Balken warnt ab 80 %.</p>'+
     '<p><b>FIRE</b> = Nettowert ÷ benötigtes Vermögen; benötigt = FIRE-Jahreskosten ÷ Entnahmerate ('+(((settings.fire||{}).entnahmerate||0.026)*100).toFixed(1)+' %). FIRE-Jahreskosten = Fixkosten '+year+' ohne die im Fixkosten-Tab als „Nicht für FIRE" markierten Positionen (z.B. Steuern/Militär, die ab FIRE anders/nicht mehr anfallen) + Kreditkarten + zusätzliche Positionen unter FIRE → FIRE-Berechnung.</p>'+
     '<p><b>Vermögens-Hochrechnung</b> = heutiger Kontostand, 20 Jahre fortgeschrieben, in drei Szenarien (Pessimistisch/Realistisch/Optimistisch mit je eigener Rendite). Depot-Konten wachsen jährlich um die jeweilige Rendite plus ihren eigenen Anteil am jährlichen Sparen; alle anderen Konten (Sparkonto etc.) wachsen nur um ihren Anteil am jährlichen Sparen, ohne Rendite. Die gestrichelte Linie zeigt das Realistisch-Szenario inflationsbereinigt (÷ (1+Inflation)^n), also in heutiger Kaufkraft.</p>'+
@@ -1493,6 +1501,64 @@ function renderKK(){
   $('tabKK').innerHTML=h;
 }
 
+/* ================= UMFRAGEN (Nebeneinkommen) ================= */
+// Pro Jahr: yy.umfragen = [{label, months:[{v}×12]}]. Beträge liegen als {v}
+// vor, damit Formel/Kommentar (z.B. mehrere Auszahlungen "=5+12.5") wie bei
+// den übrigen Beträgen funktionieren.
+const umfMonths=()=>MONTHS.map(()=>({v:0}));
+function umfragenOf(yy){
+  if(!Array.isArray(yy.umfragen)){
+    // Neue Jahre übernehmen die Anbieter (ohne Beträge) aus dem letzten Jahr davor
+    const prev=Object.keys(years).filter(k=>+k<+year&&Array.isArray(years[k].umfragen)&&years[k].umfragen.length).sort().pop();
+    yy.umfragen=prev?years[prev].umfragen.map(a=>({label:a.label,months:umfMonths()})):[];
+  }
+  yy.umfragen.forEach(a=>{ if(!Array.isArray(a.months)||a.months.length!==12) a.months=umfMonths(); });
+  return yy.umfragen;
+}
+const umfAnbieterTotal=a=>(a.months||[]).reduce((x,m)=>x+(m&&m.v||0),0);
+function umfragenTotalYear(yy){ return Array.isArray(yy?.umfragen)?yy.umfragen.reduce((x,a)=>x+umfAnbieterTotal(a),0):0; }
+function renderUmfragen(){
+  const yy=Y(); const list=umfragenOf(yy);
+  const tot=umfragenTotalYear(yy);
+  const monthTot=MONTHS.map((_,mi)=>list.reduce((x,a)=>x+(a.months[mi].v||0),0));
+  const filled=monthTot.filter(v=>v>0).length;
+  // Total seit Beginn über alle Jahre, pro Anbieter (nach Name zusammengefasst)
+  const allTime={}; let allTot=0;
+  Object.keys(years).sort().forEach(k=>(years[k].umfragen||[]).forEach(a=>{
+    const t=umfAnbieterTotal(a); const n=(a.label||'').trim()||'Ohne Name';
+    allTime[n]=(allTime[n]||0)+t; allTot+=t; }));
+  let h='<div class="dashGrid">'+
+    '<div class="dashCell"><div class="cap">Total '+year+'</div><div class="val num pos"><span class="dblRule">'+fmt(tot)+'</span></div></div>'+
+    '<div class="dashCell"><div class="cap">Ø pro Monat ('+(filled||0)+' Mt.)</div><div class="val num">'+fmt(filled?tot/filled:0)+'</div></div>'+
+    '<div class="dashCell"><div class="cap">Total seit Beginn</div><div class="val num pos">'+fmt(allTot)+'</div></div>'+
+    '<div class="dashCell"><div class="cap">Anbieter</div><div class="val num">'+list.length+'</div></div>'+
+    '</div>';
+  h+='<div class="card" style="margin-top:12px"><h3>Übersicht pro Anbieter</h3>';
+  if(!list.length&&!allTot) h+='<p class="hint">Noch keine Anbieter erfasst. Füge unten deinen ersten Umfrage-Anbieter hinzu.</p>';
+  else{
+    h+='<table class="ledger"><thead><tr><th>Anbieter</th><th>'+year+'</th><th>Seit Beginn</th></tr></thead><tbody>';
+    const names=[...new Set([...list.map(a=>(a.label||'').trim()||'Ohne Name'),...Object.keys(allTime)])];
+    names.forEach(n=>{
+      const y=list.filter(a=>((a.label||'').trim()||'Ohne Name')===n).reduce((x,a)=>x+umfAnbieterTotal(a),0);
+      h+='<tr><td>'+esc(n)+'</td><td class="num">'+fmt(y)+'</td><td class="num">'+fmt(allTime[n]||0)+'</td></tr>';
+    });
+    h+='<tr class="sumRow"><td>Total</td><td class="num"><span class="dblRule">'+fmt(tot)+'</span></td><td class="num">'+fmt(allTot)+'</td></tr></tbody></table>';
+  }
+  h+='<p class="hint" style="margin-top:8px">Das Jahrestotal wird in der Übersicht separat zum Jahreslohn addiert und fliesst in die Sparquote ein.</p></div>';
+  list.forEach((a,ai)=>{
+    h+='<div class="card"><div class="cardHeadRow"><h3 style="flex:1">'+inp('umfragen.'+ai+'.label',a.label,{lab:1,kind:'text'})+'</h3>'+
+      reorderBtns('umfragen',ai,list.length)+'</div>'+
+      '<table class="ledger"><thead><tr><th>Monat</th><th>Betrag</th></tr></thead><tbody>';
+    MONTHS.forEach((M,mi)=>{
+      h+='<tr><td class="mCol">'+M.slice(0,3)+'</td><td>'+inp('umfragen.'+ai+'.months.'+mi+'.v',a.months[mi].v||'',{memo:1})+'</td></tr>';
+    });
+    h+='<tr class="sumRow"><td>Total '+year+'</td><td class="num"><span class="dblRule">'+fmt(umfAnbieterTotal(a))+'</span></td></tr></tbody></table></div>';
+  });
+  h+='<div class="card"><button class="miniBtn" data-act="addUmfrage">＋ Anbieter hinzufügen</button>'+
+    '<p class="hint" style="margin-top:8px">Mehrere Auszahlungen im selben Monat kannst du als Formel eingeben, z.B. <b>=5+12.50</b>, oder über das Notiz-Symbol kommentieren.</p></div>';
+  $('tabUmfragen').innerHTML=h;
+}
+
 /* ================= NETTOLOHN ================= */
 const r05=x=>Math.round(x*20)/20;   // Schweizer Rappenrundung auf 5 Rp.
 const rd2=x=>Math.floor(x*100)/100; // Abrunden auf Rappen (ROUNDDOWN,2)
@@ -1888,7 +1954,9 @@ async function handleAction(d){
       (settings.templates[d.pool]=settings.templates[d.pool]||[]).push({label:'Neu',value:0});
       save('settings'); renderTab(); return;
     case 'delTpl': settings.templates[d.pool].splice(+d.i,1); save('settings'); renderTab(); return;
-    case 'del': getPath(yy,d.p).splice(+d.i,1); break;
+    case 'del': if(d.p==='umfragen'&&!confirm('Anbieter „'+(yy.umfragen[+d.i]?.label||'')+'“ mit allen Beträgen in '+year+' löschen?')) return;
+      getPath(yy,d.p).splice(+d.i,1); break;
+    case 'addUmfrage': umfragenOf(yy).push({label:'Neuer Anbieter',months:umfMonths()}); break;
     case 'moveUp': { const arr=getPath(yy,d.p); const i=+d.i;
       if(i>0){ const t=arr[i-1]; arr[i-1]=arr[i]; arr[i]=t; } else return; break; }
     case 'moveDown': { const arr=getPath(yy,d.p); const i=+d.i;

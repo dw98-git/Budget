@@ -31,6 +31,7 @@
   --warn:#e0b96b; --warn-soft:#3a2f18; --radius:14px; --radius-sm:8px;
   --shadow:0 0 0 1px #3f424d, 0 6px 18px rgba(0,0,0,.5);
   --shadow-sm:0 0 0 1px #3f424d;
+  --shadow-md:0 0 0 1px #3f424d, 0 12px 32px rgba(0,0,0,.55);
   --on-soft:#f5f4ff; --toast-bg:#292b31;
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -572,6 +573,11 @@ function save(docId){
   clearTimeout(saveTimer);
   saveTimer=setTimeout(flushSave,900);
 }
+// Auf dem Handy wird die App oft einfach weggewischt - beforeunload kommt dann
+// nicht zuverlässig. Beim Wechsel in den Hintergrund deshalb sofort speichern.
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'&&uid&&Object.keys(dirty).length){ clearTimeout(saveTimer); flushSave(); }
+});
 window.addEventListener('beforeunload',e=>{
   if(Object.keys(dirty).length){ e.preventDefault(); e.returnValue=''; }
 });
@@ -659,7 +665,15 @@ function authErr(e){const map={'auth/invalid-credential':'E-Mail oder Passwort i
   'auth/invalid-email':'Die E-Mail-Adresse ist ungültig.'};
   $('authErr').textContent=map[e.code]||e.message||'Anmeldung fehlgeschlagen.';
   $('authErr').classList.remove('hidden');}
-$('btnLogout').onclick=()=>auth.signOut();
+// Vor dem Abmelden noch ausstehende Änderungen speichern (sonst gehen die
+// Eingaben der letzten Sekunde verloren bzw. landen ohne Login im Leeren).
+async function logout(){
+  clearTimeout(saveTimer);
+  if(Object.keys(dirty).length&&!(await flushSave())) return;
+  auth.signOut();
+}
+$('btnLogout').onclick=logout;
+['aEmail','aPass','aPass2'].forEach(id=>$(id).addEventListener('keydown',e=>{ if(e.key==='Enter') $('authGo').click(); }));
 
 /* ---------- Jahr & Tabs ---------- */
 $('yPrev').onclick=()=>{year=String(+year-1);renderYear();};
@@ -683,10 +697,29 @@ function closeDrawer(){ $('drawer').classList.remove('open'); $('drawerBackdrop'
 $('btnHamburger').onclick=openDrawer;
 $('drawerBackdrop').onclick=closeDrawer;
 function renderYear(){ $('yLabel').textContent=year; renderTab(); }
+// Nach einer Eingabe wird neu gerendert. Passiert das sofort beim Verlassen des
+// Feldes, ersetzt es den Knopf, den man gerade antippt (z.B. Betrag eintragen →
+// „Anwenden“), und der Klick geht verloren. Darum erst nach dem Klick rendern.
+let ptrDown=false, renderPending=false;
+document.addEventListener('pointerdown',()=>{ ptrDown=true; },true);
+const ptrEnd=()=>{ if(!ptrDown) return; ptrDown=false;
+  if(renderPending) setTimeout(()=>{ if(renderPending&&!ptrDown) renderTab(); },0); };
+document.addEventListener('pointerup',ptrEnd,true);
+document.addEventListener('pointercancel',ptrEnd,true);
+function renderSoon(){
+  renderPending=true; if(ptrDown) return;
+  setTimeout(()=>{ if(renderPending&&!ptrDown) renderTab(); },0);
+}
 function renderTab(){
+  renderPending=false;
   // Neu-Rendern ersetzt das gesamte Tab-DOM; ohne diese Rettung springt der
   // Scrollposition beim Fokusverlust (z.B. Checkbox-Klick) auf 0 zurück.
   const sy=window.scrollY;
+  // Fokus (z.B. per Tab-Taste ins nächste Feld gesprungen) nach dem Rendern
+  // auf dasselbe Feld zurücksetzen, statt ihn zu verlieren.
+  const ae=document.activeElement;
+  const fPath=ae&&ae.dataset&&ae.dataset.path&&(ae.tagName==='INPUT'||ae.classList.contains('labEdit'))?ae.dataset.path:null;
+  const fScope=fPath?(ae.dataset.scope||'year'):null;
   if(activeTab==='tabDash')renderDash();
   else if(activeTab==='tabMonat')renderMonat();
   else if(activeTab==='tabKonten')renderKonten();
@@ -697,6 +730,11 @@ function renderTab(){
   else if(activeTab==='tabInv')renderInv();
   else if(activeTab==='tabFire')renderFireTab();
   else renderSettings();
+  if(fPath){
+    const el=[...document.querySelectorAll('#'+activeTab+' input[data-path], #'+activeTab+' .labEdit[data-path]')]
+      .find(x=>x.dataset.path===fPath&&(x.dataset.scope||'year')===fScope);
+    if(el&&el!==ae&&el.type!=='checkbox'){ el.focus({preventScroll:true}); if(el.select) el.select(); }
+  }
   window.scrollTo(0,sy);
 }
 
@@ -724,7 +762,8 @@ function inp(path,val,opts={}){
       '</span>';
   }
   const cls=opts.cls?' class="'+opts.cls+'"':'';
-  return '<input data-path="'+path+'" data-kind="'+kind+'"'+ph+cls+' value="'+shown+'">';
+  const im=kind==='int'?' inputmode="numeric"':kind==='pct'?' inputmode="decimal"':'';
+  return '<input data-path="'+path+'" data-kind="'+kind+'"'+ph+cls+im+' value="'+shown+'">';
 }
 function memoParent(root,path){
   const ks=path.split('.'); const last=ks.pop();
@@ -795,9 +834,14 @@ document.addEventListener('focusout',e=>{
       if(openAccOptions.has(oldVal)){ openAccOptions.delete(oldVal); openAccOptions.add(newVal); }
     }
   }
+  if(getPath(root,el.dataset.path)===newVal) return; // nichts geändert
   setPath(root,el.dataset.path,newVal);
   save(scope==='settings'?'settings':year);
-  renderTab();
+  renderSoon();
+});
+// Enter in einem Textfeld (Bezeichnung) schliesst die Eingabe ab statt eine neue Zeile einzufügen
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&e.target.classList&&e.target.classList.contains('labEdit')){ e.preventDefault(); e.target.blur(); }
 });
 document.addEventListener('change',e=>{
   const el=e.target; if(!el.dataset||!el.dataset.path||el.classList.contains('labEdit')) return;
@@ -828,7 +872,7 @@ document.addEventListener('change',e=>{
     else if(el.dataset.path==='netto.brutto13') root.netto.brutto13Auto=false;
   }
   save(scope==='settings'?'settings':year);
-  renderTab();
+  renderSoon();
 });
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-act]'); if(!a) return;
@@ -901,8 +945,12 @@ function renderDash(){
   const projDepotAccs=findDepotAccs(accs);
   const projDepotToday=projDepotAccs.reduce((a,ac)=>a+acctSaldoNow(ac,nowMi),0)+rendite;
   const projOtherToday=nw-projDepotToday;
+  // Für die Hochrechnung zählen alle Konten (auch die aus der Sparquote
+  // ausgeschlossenen, z.B. BVG), da ihr Saldo ja auch im Nettowert steckt -
+  // gleich wie in der FIRE-Lebenszyklus-Simulation.
   const projDepotGespart=projDepotAccs.reduce((a,ac)=>a+acctGespart(ac),0);
-  const projOtherGespart=gespart-projDepotGespart;
+  const projGespartAll=accs.reduce((a,ac)=>a+acctGespart(ac),0);
+  const projOtherGespart=projGespartAll-projDepotGespart;
   const projLabels=Array.from({length:projYears+1},(_,i)=>String(+year+i));
   const projScenario=rate=>Array.from({length:projYears+1},(_,i)=>{
     let vd=projDepotToday, vo=projOtherToday;
@@ -931,7 +979,7 @@ function renderDash(){
   if(rendite) h+='<p class="hint" style="margin:6px 6px 0">Im Nettowert enthalten: Depot-Kursgewinn/-verlust '+
     '<b class="num '+(rendite<0?'neg':'pos')+'">'+fmt(rendite)+'</b> (Stand letzter erfasster Depotwert, siehe Investitionen → Depot-Wertentwicklung).</p>';
   h+='<div class="card" style="margin-top:12px"><h3>Sparquote '+year+'</h3>'+
-    '<div class="statLine"><span>Gespart (alle Konten, ＋ − −, inkl. 13. Lohn falls gebucht)</span><b class="num pos">'+fmt(gespart)+'</b></div>'+
+    '<div class="statLine"><span>Gespart ('+(accs.some(ac=>isSparquoteExcludedName(ac.name))?'alle Konten ausser „Nicht in Sparquote“':'alle Konten')+', ＋ − −, inkl. 13. Lohn falls gebucht)</span><b class="num pos">'+fmt(gespart)+'</b></div>'+
     '<div class="statLine"><span>Jahreslohn (editierbar)</span><b>'+inp('lohnJahr',lohnJahr)+'</b></div>'+
     '<div class="statLine"><span>＋ Nebeneinkommen Umfragen<br><span class="hint">separat erfasst im Tab Umfragen</span></span><b class="num pos">'+fmt(umfragenJahr)+'</b></div>'+
     '<div class="statLine"><span>Einkommen total (Lohn ＋ Umfragen)</span><b class="num">'+fmt(einkommenTotal)+'</b></div>'+
@@ -953,16 +1001,16 @@ function renderDash(){
     '<div class="chartBox chartBoxLg"><canvas id="cProjection"></canvas></div>'+
     '<p class="hint" style="margin:2px 0 8px">Linien antippen/mit der Maus entlangfahren zeigt den Betrag pro Jahr.</p>'+
     '<div class="statLine"><span>Prognosezeitraum (Jahre)</span>'+
-    '<b><input data-scope="settings" data-path="projYears" data-kind="int" value="'+fmtIntInp(projYears)+'" style="width:70px"></b></div>'+
+    '<b><input data-scope="settings" data-path="projYears" data-kind="int" inputmode="numeric" value="'+fmtIntInp(projYears)+'" style="width:70px"></b></div>'+
     '<div class="statLine"><span>Pessimistisch</span>'+
-    '<b><input data-scope="settings" data-path="projRenditePess" data-kind="pct" value="'+fmtPct(projRenditePess)+'" style="width:70px"></b></div>'+
+    '<b><input data-scope="settings" data-path="projRenditePess" data-kind="pct" inputmode="decimal" value="'+fmtPct(projRenditePess)+'" style="width:70px"></b></div>'+
     '<div class="statLine"><span>Realistisch</span>'+
-    '<b><input data-scope="settings" data-path="projRendite" data-kind="pct" value="'+fmtPct(projRendite)+'" style="width:70px"></b></div>'+
+    '<b><input data-scope="settings" data-path="projRendite" data-kind="pct" inputmode="decimal" value="'+fmtPct(projRendite)+'" style="width:70px"></b></div>'+
     '<div class="statLine"><span>Optimistisch</span>'+
-    '<b><input data-scope="settings" data-path="projRenditeOpt" data-kind="pct" value="'+fmtPct(projRenditeOpt)+'" style="width:70px"></b></div>'+
+    '<b><input data-scope="settings" data-path="projRenditeOpt" data-kind="pct" inputmode="decimal" value="'+fmtPct(projRenditeOpt)+'" style="width:70px"></b></div>'+
     '<div class="statLine"><span>Angenommene Inflation<br><span class="hint">für die inflationsbereinigte Linie (Kaufkraft von heute)</span></span>'+
-    '<b><input data-scope="settings" data-path="projInflation" data-kind="pct" value="'+fmtPct(projInflation)+'" style="width:70px"></b></div>'+
-    '<p class="hint" style="margin-top:4px">Ab heutigem Stand ('+fmt(nw)+'), jährlich + '+fmt(gespart)+
+    '<b><input data-scope="settings" data-path="projInflation" data-kind="pct" inputmode="decimal" value="'+fmtPct(projInflation)+'" style="width:70px"></b></div>'+
+    '<p class="hint" style="margin-top:4px">Ab heutigem Stand ('+fmt(nw)+'), jährlich + '+fmt(projGespartAll)+
     ' Sparen (so wie in '+year+' voraussichtlich, inkl. Prognose &amp; 13. Lohn). '+
     (projDepotAccs.length?'Die Renditen wirken nur auf Depot-Konten, nicht auf die übrigen.':'Keine Konten als Depot markiert – die Renditen wirken aktuell auf nichts.')+
     ' In '+(+year+projYears)+' (Realistisch): '+fmt(projData[projYears])+' nominal, '+fmt(projDataReal[projYears])+' in heutiger Kaufkraft.</p></div>';
@@ -975,7 +1023,7 @@ function renderDash(){
     '<p><b>Sparquote</b> = Gespartes ÷ (Jahreslohn + Umfragen-Einnahmen des Jahres, optional + Bonus). Die Umfragen-Einnahmen werden separat im Tab Umfragen erfasst; da sie bereits in den Konten-Einzahlungen stecken, erhöhen sie nur das Einkommen, nicht das Gespartes. Gespartes = Summe (＋ minus −) über alle Konten fürs ganze Jahr (inkl. Prognose für Monate ohne echten Wert) und 13. Lohn falls gebucht, aber <b>ohne</b> Depot-Rendite. «Zuwachs Jahresende (Prognose)» im Konten-Tab = Gespartes + Depot-Rendite. Jahreslohn editierbar oder per Button aus dem Lohn-Tab.</p>'+
     '<p><b>Notgroschen</b> = Saldo des Sparkontos (erkannt am Namen, ohne «Steuern») gegen das Ziel '+fmt(settings.notgroschenZiel||30000)+'; Balken warnt ab 80 %.</p>'+
     '<p><b>FIRE</b> = Nettowert ÷ benötigtes Vermögen; benötigt = FIRE-Jahreskosten ÷ Entnahmerate ('+(((settings.fire||{}).entnahmerate||0.026)*100).toFixed(1)+' %). FIRE-Jahreskosten = Fixkosten '+year+' ohne die im Fixkosten-Tab als „Nicht für FIRE" markierten Positionen (z.B. Steuern/Militär, die ab FIRE anders/nicht mehr anfallen) + Kreditkarten + zusätzliche Positionen unter FIRE → FIRE-Berechnung.</p>'+
-    '<p><b>Vermögens-Hochrechnung</b> = heutiger Kontostand, 20 Jahre fortgeschrieben, in drei Szenarien (Pessimistisch/Realistisch/Optimistisch mit je eigener Rendite). Depot-Konten wachsen jährlich um die jeweilige Rendite plus ihren eigenen Anteil am jährlichen Sparen; alle anderen Konten (Sparkonto etc.) wachsen nur um ihren Anteil am jährlichen Sparen, ohne Rendite. Die gestrichelte Linie zeigt das Realistisch-Szenario inflationsbereinigt (÷ (1+Inflation)^n), also in heutiger Kaufkraft.</p>'+
+    '<p><b>Vermögens-Hochrechnung</b> = heutiger Kontostand, '+projYears+' Jahre fortgeschrieben, in drei Szenarien (Pessimistisch/Realistisch/Optimistisch mit je eigener Rendite). Depot-Konten wachsen jährlich um die jeweilige Rendite plus ihren eigenen Anteil am jährlichen Sparen; alle anderen Konten (Sparkonto etc.) wachsen nur um ihren Anteil am jährlichen Sparen, ohne Rendite. Die gestrichelte Linie zeigt das Realistisch-Szenario inflationsbereinigt (÷ (1+Inflation)^n), also in heutiger Kaufkraft.</p>'+
     '</div></details></div>';
   $('tabDash').innerHTML=h;
   if(chartProjection)chartProjection.destroy();
@@ -1116,7 +1164,7 @@ function accountSaldi(a){
     const now=new Date();
     if(String(year)===String(now.getFullYear())){
       const mi=now.getMonth();
-      if(saldi[mi]!=null) saldi[mi]=Y().calc?.current?.start??saldi[mi];
+      if(saldi[mi]!=null) saldi[mi]=years[year]?.calc?.current?.start??saldi[mi];
     }
   }
   saldi.usedProg=prog; saldi.waiting=wait;
@@ -1126,7 +1174,7 @@ function accountSaldi(a){
   saldi.yearEnd=Math.round((run+deferred)*100)/100;
   return saldi;
 }
-function lohn13For(a){ return Y().netto?.lohn13Konto===a.name?(Y().netto.lohn13Applied||0):0; }
+function lohn13For(a){ const n=years[year]?.netto; return n?.lohn13Konto===a.name?(n.lohn13Applied||0):0; }
 // Notgroschen-Konto: explizite Markierung (settings.notgroschenAccName) hat Vorrang,
 // sonst automatische Erkennung am Namen als Fallback (Altdaten/Erstnutzung).
 function findNotAcc(accs){
@@ -1544,6 +1592,7 @@ const umfAnbieterTotal=a=>umfAnbieterUeb(a)+umfAnbieterGk(a);
 function umfragenTotalYear(yy){ return Array.isArray(yy?.umfragen)?yy.umfragen.reduce((x,a)=>x+umfAnbieterTotal(a),0):0; }
 const umfLabel=id=>((settings.umfAnbieter||[]).find(a=>a.id===id)?.label||'').trim()||'Ohne Name';
 function renderUmfragen(){
+  if(!years[year]){renderMonat();$('tabUmfragen').innerHTML=$('tabMonat').innerHTML;return;}
   const yy=Y(); const list=umfragenOf(yy);
   const tot=umfragenTotalYear(yy);
   const monthTot=MONTHS.map((_,mi)=>list.reduce((x,a)=>x+(a.months[mi].v||0)+(a.months[mi].g||0),0));
@@ -1670,7 +1719,7 @@ function nettoSection(){
     (n.lohn13Applied?'<br><span class="hint">Zuletzt gebucht: '+fmt(n.lohn13Applied)+' in „'+esc(n.lohn13Konto||'')+'“</span>':'')+'</span>'+
     '<button class="miniBtn ghost" data-act="lohn13ToKonto">Übernehmen</button></div>'+
     '<div class="statLine"><span>13. Lohn kommt am (Tag im Dezember)<br><span class="hint">Davor zählt er im Nettowert der Übersicht noch nicht; die Jahresend-Prognose im Konten-Tab enthält ihn immer</span></span>'+
-    '<b><input data-scope="settings" data-path="lohn13Day" data-kind="int" value="'+lohn13Day()+'" style="width:60px"></b></div>'+
+    '<b><input data-scope="settings" data-path="lohn13Day" data-kind="int" inputmode="numeric" value="'+lohn13Day()+'" style="width:60px"></b></div>'+
     '<p class="hint" style="margin-top:6px">Prozent-Abzüge direkt in % eintragen (z. B. 5.3), '+
     'gerundet auf 5 Rappen. Fixbeträge (PK-BVG) gelten nur für die 12 Monatslöhne.</p></div>';
   h+='<div class="card"><h3>BVG-Pensionskasse</h3>'+
@@ -1808,7 +1857,7 @@ function renderFireTab(){
   h+='<tr class="sumRow"><td>Kosten pro Jahr</td><td class="num">'+fmt(fSum)+'</td><td></td></tr></tbody></table>'+
     '<button class="miniBtn ghost" data-act="addFire" style="margin:8px 0 4px">＋ zusätzliche Position (Urlaub, Essen, …)</button>'+
     '<div class="statLine"><span>Kosten pro Monat</span><b class="num">'+fmt(fSum/12)+'</b></div>'+
-    '<div class="statLine"><span>Entnahmerate (%)</span><b><input data-scope="settings" data-path="fire.entnahmerate" data-kind="pct" value="'+fmtPct(fire.entnahmerate||0.026)+'" style="width:70px"></b></div>'+
+    '<div class="statLine"><span>Entnahmerate (%)</span><b><input data-scope="settings" data-path="fire.entnahmerate" data-kind="pct" inputmode="decimal" value="'+fmtPct(fire.entnahmerate||0.026)+'" style="width:70px"></b></div>'+
     '<div class="statLine"><span>Benötigtes Vermögen</span><b class="num"><span class="dblRule">'+fmt(noetig)+'</span></b></div>'+
     '<div class="statLine"><span>Ziel-Vermögen</span><b><input data-scope="settings" data-path="fire.vermoegen" data-kind="num" value="'+fmtInp(fire.vermoegen||0)+'" style="width:110px"></b></div></div>';
 
@@ -1876,10 +1925,10 @@ function renderFireTab(){
   }
   h+='<p class="sectionCap">FIRE-Lebenszyklus</p><div class="card">'+
     '<p class="hint" style="margin-bottom:8px">Simuliert Ansparphase (wie Vermögens-Hochrechnung) und Entsparphase ab Erreichen des Zielvermögens: Entnommen werden ab dann jährlich die tatsächlichen FIRE-Kosten von oben (inflationsbereinigt) abzüglich AHV/PK-Rente (ab Rentenbeginn) - die Entnahmerate bestimmt nur das Zielvermögen, nicht die effektive Entnahme. Wie bei der Vermögens-Hochrechnung mit Pessimistisch/Realistisch/Optimistisch gerechnet.</p>'+
-    '<div class="statLine"><span>Geburtsjahr</span><b><input data-scope="settings" data-path="fire.birthYear" data-kind="int" value="'+(birthYear?fmtIntInp(birthYear):'')+'" placeholder="z.B. 1995" style="width:90px"></b></div>'+
-    '<div class="statLine"><span>Rentenalter (AHV/PK)</span><b><input data-scope="settings" data-path="fire.pensionStartAge" data-kind="int" value="'+fmtIntInp(pensionStartAge)+'" style="width:70px"></b></div>'+
+    '<div class="statLine"><span>Geburtsjahr</span><b><input data-scope="settings" data-path="fire.birthYear" data-kind="int" inputmode="numeric" value="'+(birthYear?fmtIntInp(birthYear):'')+'" placeholder="z.B. 1995" style="width:90px"></b></div>'+
+    '<div class="statLine"><span>Rentenalter (AHV/PK)</span><b><input data-scope="settings" data-path="fire.pensionStartAge" data-kind="int" inputmode="numeric" value="'+fmtIntInp(pensionStartAge)+'" style="width:70px"></b></div>'+
     '<div class="statLine"><span>AHV/PK-Rente pro Jahr (ab Rentenalter)</span><b><input data-scope="settings" data-path="fire.pensionAnnual" data-kind="num" value="'+fmtInp(pensionAnnual)+'" style="width:110px"></b></div>'+
-    '<div class="statLine"><span>Lebenserwartung (Alter)</span><b><input data-scope="settings" data-path="fire.lifeExpectancy" data-kind="int" value="'+fmtIntInp(lifeExpectancy)+'" style="width:70px"></b></div>';
+    '<div class="statLine"><span>Lebenserwartung (Alter)</span><b><input data-scope="settings" data-path="fire.lifeExpectancy" data-kind="int" inputmode="numeric" value="'+fmtIntInp(lifeExpectancy)+'" style="width:70px"></b></div>';
   if(curAge==null){
     h+='<p class="hint" style="margin-top:8px">Geburtsjahr eingeben, um voraussichtliches FIRE-Jahr und Nachhaltigkeit bis zur Lebenserwartung zu berechnen.</p>';
   } else {
@@ -1915,7 +1964,7 @@ function renderFireTab(){
   const ys=Object.keys(years).sort();
   const ends=ys.map(y=>{const yd=years[y]; const a=(yd.accounts||[]);
     const l13Konto=yd.netto?.lohn13Konto, l13Amt=yd.netto?.lohn13Applied||0;
-    return a.reduce((t,ac)=>{const s=accountSaldi(ac)[11]+(ac.name===l13Konto?l13Amt:0);return t+s;},0);});
+    return a.reduce((t,ac)=>{const s=accountSaldi(ac).yearEnd+(ac.name===l13Konto?l13Amt:0);return t+s;},0);});
   if(chartVergleich)chartVergleich.destroy();
   chartVergleich=new Chart($('cVergleich'),{type:'bar',data:{labels:ys,
     datasets:[{label:'Nettowert Ende Jahr',data:ends,backgroundColor:'#9184d9',borderRadius:8}]},
@@ -1963,7 +2012,10 @@ function renderSettings(){
 
 /* ================= AKTIONEN ================= */
 async function handleAction(d){
-  const yy=Y();
+  // Kein Y() hier: sonst würde jeder Klick (z.B. in Einstellungen) ein noch
+  // nicht angelegtes Jahr stillschweigend leer erzeugen und die Auswahl
+  // "Aus Vorjahr übernehmen" verschwände.
+  const yy=years[year]||emptyYear();
   switch(d.act){
     case 'memo': openMemo(d.path); return;
     case 'add': getPath(yy,d.p).push({label:'Neu',value:0}); break;
@@ -2019,6 +2071,7 @@ async function handleAction(d){
     case 'applyProgAll': {
       const ai=+d.i; const el=document.getElementById('progAll_'+ai);
       const acc=yy.accounts[ai]; if(!el||!acc) return;
+      if(!el.value.trim()){ toast('Bitte zuerst einen Betrag eintragen'); el.focus(); return; }
       const v=pAmt(el.value);
       acc.months=acc.months||MONTHS.map(()=>({plus:0,minus:0}));
       acc.months.forEach(m=>{ m.prognose=v; });
@@ -2118,7 +2171,7 @@ async function handleAction(d){
       toast('Endsaldi als Startkapital für '+nextYear+' übernommen (bleibt editierbar)');
       renderTab(); return; }
     case 'addInv': (yy.investments=yy.investments||[]).push({date:new Date().toISOString().slice(0,10),label:'Neu',amount:0}); break;
-    case 'addFire': settings.fire.items.push({label:'Neu',value:0}); save('settings'); renderTab(); return;
+    case 'addFire': (settings.fire.items=settings.fire.items||[]).push({label:'Neu',value:0}); save('settings'); renderTab(); return;
     case 'delFire': settings.fire.items.splice(+d.i,1); save('settings'); renderTab(); return;
     case 'moveFireUp': { const arr=settings.fire.items; const i=+d.i;
       if(i>0){ const t=arr[i-1]; arr[i-1]=arr[i]; arr[i]=t; save('settings'); renderTab(); } return; }
@@ -2131,8 +2184,13 @@ async function handleAction(d){
       const ny=prev?JSON.parse(JSON.stringify(prev)):emptyYear();
       if(prev){
         const l13Konto=prev.netto?.lohn13Konto, l13Amt=prev.netto?.lohn13Applied||0;
-        ny.accounts.forEach(a=>{a.start=(accountSaldi(a)[11]??a.start)+(a.name===l13Konto?l13Amt:0);
-          a.months=MONTHS.map(()=>({plus:0,minus:0}));});
+        ny.accounts.forEach(a=>{const sa=accountSaldi(a);
+          a.start=Math.round(((sa.yearEnd??a.start)+(a.name===l13Konto?l13Amt:0))*100)/100;
+          a.months=MONTHS.map(()=>({plus:0,minus:0})); delete a.start_m;});
+        // Jahresbezogene Werte nicht ins neue Jahr kopieren: Umfragen-Beträge,
+        // Depotwerte und der gebuchte 13. Lohn würden sonst doppelt zählen.
+        ny.umfragen=[]; ny.depotwerte=Array(12).fill(null);
+        if(ny.netto){ delete ny.netto.lohn13Applied; delete ny.netto.lohn13Konto; }
         ny.fixkosten.base=0; ny.fixkosten.monate=MONTHS.map((m,i)=>({monat:m,ein:prev.fixkosten?.transfer||0,abg:0}));
         ny.investments=[]; ny.ccOwn=[]; ny.ccShared=[];
         ny.calc.current.start=calcSide(prev.calc.next).rest;
@@ -2154,7 +2212,7 @@ async function handleAction(d){
         settings.notifyEnabled=false; toast('Erinnerungen deaktiviert');
       }
       save('settings'); renderTab(); return; }
-    case 'logout': auth.signOut(); return;
+    case 'logout': logout(); return;
     case 'deleteAccount': {
       if(!confirm('Account und ALLE gespeicherten Daten wirklich unwiderruflich löschen? Das kann nicht rückgängig gemacht werden.')) return;
       const user=auth.currentUser; if(!user) return;

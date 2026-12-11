@@ -1502,10 +1502,11 @@ function renderKK(){
 }
 
 /* ================= UMFRAGEN (Nebeneinkommen) ================= */
-// Pro Jahr: yy.umfragen = [{label, months:[{v}×12]}]. Beträge liegen als {v}
+// Pro Jahr: yy.umfragen = [{label, months:[{v,g}×12]}]; v = per Überweisung,
+// g = in Form von Geschenkkarten (beides im selben Monat möglich). Beträge liegen als Objekt
 // vor, damit Formel/Kommentar (z.B. mehrere Auszahlungen "=5+12.5") wie bei
 // den übrigen Beträgen funktionieren.
-const umfMonths=()=>MONTHS.map(()=>({v:0}));
+const umfMonths=()=>MONTHS.map(()=>({v:0,g:0}));
 function umfragenOf(yy){
   if(!Array.isArray(yy.umfragen)){
     // Neue Jahre übernehmen die Anbieter (ohne Beträge) aus dem letzten Jahr davor
@@ -1515,44 +1516,56 @@ function umfragenOf(yy){
   yy.umfragen.forEach(a=>{ if(!Array.isArray(a.months)||a.months.length!==12) a.months=umfMonths(); });
   return yy.umfragen;
 }
-const umfAnbieterTotal=a=>(a.months||[]).reduce((x,m)=>x+(m&&m.v||0),0);
+const umfAnbieterUeb=a=>(a.months||[]).reduce((x,m)=>x+(m&&m.v||0),0);
+const umfAnbieterGk=a=>(a.months||[]).reduce((x,m)=>x+(m&&m.g||0),0);
+const umfAnbieterTotal=a=>umfAnbieterUeb(a)+umfAnbieterGk(a);
 function umfragenTotalYear(yy){ return Array.isArray(yy?.umfragen)?yy.umfragen.reduce((x,a)=>x+umfAnbieterTotal(a),0):0; }
 function renderUmfragen(){
   const yy=Y(); const list=umfragenOf(yy);
   const tot=umfragenTotalYear(yy);
-  const monthTot=MONTHS.map((_,mi)=>list.reduce((x,a)=>x+(a.months[mi].v||0),0));
+  const monthTot=MONTHS.map((_,mi)=>list.reduce((x,a)=>x+(a.months[mi].v||0)+(a.months[mi].g||0),0));
+  const ueb=list.reduce((x,a)=>x+umfAnbieterUeb(a),0), gk=list.reduce((x,a)=>x+umfAnbieterGk(a),0);
   const filled=monthTot.filter(v=>v>0).length;
   // Total seit Beginn über alle Jahre, pro Anbieter (nach Name zusammengefasst)
-  const allTime={}; let allTot=0;
+  const allTime={}; let allTot=0, allUeb=0, allGk=0;
   Object.keys(years).sort().forEach(k=>(years[k].umfragen||[]).forEach(a=>{
     const t=umfAnbieterTotal(a); const n=(a.label||'').trim()||'Ohne Name';
-    allTime[n]=(allTime[n]||0)+t; allTot+=t; }));
+    allTime[n]=(allTime[n]||0)+t; allTot+=t; allUeb+=umfAnbieterUeb(a); allGk+=umfAnbieterGk(a); }));
+  const pct=(x,t)=>t?' ('+Math.round(x/t*100)+' %)':'';
   let h='<div class="dashGrid">'+
     '<div class="dashCell"><div class="cap">Total '+year+'</div><div class="val num pos"><span class="dblRule">'+fmt(tot)+'</span></div></div>'+
     '<div class="dashCell"><div class="cap">Ø pro Monat ('+(filled||0)+' Mt.)</div><div class="val num">'+fmt(filled?tot/filled:0)+'</div></div>'+
     '<div class="dashCell"><div class="cap">Total seit Beginn</div><div class="val num pos">'+fmt(allTot)+'</div></div>'+
     '<div class="dashCell"><div class="cap">Anbieter</div><div class="val num">'+list.length+'</div></div>'+
     '</div>';
+  h+='<div class="card" style="margin-top:12px"><h3>Auszahlungsart</h3>'+
+    '<table class="ledger"><thead><tr><th>Art</th><th>'+year+'</th><th>Seit Beginn</th></tr></thead><tbody>'+
+    '<tr><td>Überweisung</td><td class="num">'+fmt(ueb)+pct(ueb,tot)+'</td><td class="num">'+fmt(allUeb)+pct(allUeb,allTot)+'</td></tr>'+
+    '<tr><td>Geschenkkarten</td><td class="num">'+fmt(gk)+pct(gk,tot)+'</td><td class="num">'+fmt(allGk)+pct(allGk,allTot)+'</td></tr>'+
+    '<tr class="sumRow"><td>Total</td><td class="num">'+fmt(tot)+'</td><td class="num">'+fmt(allTot)+'</td></tr></tbody></table></div>';
   h+='<div class="card" style="margin-top:12px"><h3>Übersicht pro Anbieter</h3>';
   if(!list.length&&!allTot) h+='<p class="hint">Noch keine Anbieter erfasst. Füge unten deinen ersten Umfrage-Anbieter hinzu.</p>';
   else{
-    h+='<table class="ledger"><thead><tr><th>Anbieter</th><th>'+year+'</th><th>Seit Beginn</th></tr></thead><tbody>';
+    h+='<table class="ledger"><thead><tr><th>Anbieter</th><th>Überw.</th><th>Geschenkk.</th><th>'+year+'</th><th>Seit Beginn</th></tr></thead><tbody>';
     const names=[...new Set([...list.map(a=>(a.label||'').trim()||'Ohne Name'),...Object.keys(allTime)])];
     names.forEach(n=>{
-      const y=list.filter(a=>((a.label||'').trim()||'Ohne Name')===n).reduce((x,a)=>x+umfAnbieterTotal(a),0);
-      h+='<tr><td>'+esc(n)+'</td><td class="num">'+fmt(y)+'</td><td class="num">'+fmt(allTime[n]||0)+'</td></tr>';
+      const la=list.filter(a=>((a.label||'').trim()||'Ohne Name')===n);
+      const yu=la.reduce((x,a)=>x+umfAnbieterUeb(a),0), yg=la.reduce((x,a)=>x+umfAnbieterGk(a),0);
+      h+='<tr><td>'+esc(n)+'</td><td class="num">'+fmt(yu)+'</td><td class="num">'+fmt(yg)+'</td><td class="num">'+fmt(yu+yg)+'</td><td class="num">'+fmt(allTime[n]||0)+'</td></tr>';
     });
-    h+='<tr class="sumRow"><td>Total</td><td class="num"><span class="dblRule">'+fmt(tot)+'</span></td><td class="num">'+fmt(allTot)+'</td></tr></tbody></table>';
+    h+='<tr class="sumRow"><td>Total</td><td class="num">'+fmt(ueb)+'</td><td class="num">'+fmt(gk)+'</td><td class="num"><span class="dblRule">'+fmt(tot)+'</span></td><td class="num">'+fmt(allTot)+'</td></tr></tbody></table>';
   }
   h+='<p class="hint" style="margin-top:8px">Das Jahrestotal wird in der Übersicht separat zum Jahreslohn addiert und fliesst in die Sparquote ein.</p></div>';
   list.forEach((a,ai)=>{
     h+='<div class="card"><div class="cardHeadRow"><h3 style="flex:1">'+inp('umfragen.'+ai+'.label',a.label,{lab:1,kind:'text'})+'</h3>'+
       reorderBtns('umfragen',ai,list.length)+'</div>'+
-      '<table class="ledger"><thead><tr><th>Monat</th><th>Betrag</th></tr></thead><tbody>';
+      '<table class="ledger"><thead><tr><th>Monat</th><th>Überweisung</th><th>Geschenkkarte</th></tr></thead><tbody>';
     MONTHS.forEach((M,mi)=>{
-      h+='<tr><td class="mCol">'+M.slice(0,3)+'</td><td>'+inp('umfragen.'+ai+'.months.'+mi+'.v',a.months[mi].v||'',{memo:1})+'</td></tr>';
+      h+='<tr><td class="mCol">'+M.slice(0,3)+'</td><td>'+inp('umfragen.'+ai+'.months.'+mi+'.v',a.months[mi].v||'',{memo:1})+'</td>'+
+        '<td>'+inp('umfragen.'+ai+'.months.'+mi+'.g',a.months[mi].g||'',{memo:1})+'</td></tr>';
     });
-    h+='<tr class="sumRow"><td>Total '+year+'</td><td class="num"><span class="dblRule">'+fmt(umfAnbieterTotal(a))+'</span></td></tr></tbody></table></div>';
+    h+='<tr class="sumRow"><td style="white-space:nowrap">Summe</td><td class="num">'+fmt(umfAnbieterUeb(a))+'</td><td class="num">'+fmt(umfAnbieterGk(a))+'</td></tr>'+
+      '<tr class="sumRow"><td style="white-space:nowrap">Total '+year+'</td><td class="num" colspan="2"><span class="dblRule">'+fmt(umfAnbieterTotal(a))+'</span></td></tr></tbody></table></div>';
   });
   h+='<div class="card"><button class="miniBtn" data-act="addUmfrage">＋ Anbieter hinzufügen</button>'+
     '<p class="hint" style="margin-top:8px">Mehrere Auszahlungen im selben Monat kannst du als Formel eingeben, z.B. <b>=5+12.50</b>, oder über das Notiz-Symbol kommentieren.</p></div>';

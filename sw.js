@@ -1,4 +1,6 @@
-const CACHE = 'lohnkalk-v38';
+// Cache-Version = App-Version. Beim Hochzählen in index.html einen
+// CHANGELOG-Eintrag mit derselben Nummer ergänzen (sonst kein "Was ist neu"-Popup).
+const CACHE = 'lohnkalk-v39';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(

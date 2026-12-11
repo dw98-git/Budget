@@ -308,6 +308,20 @@ table.ledger td input.hasF{border-style:dashed;border-color:var(--primary)}
   border-radius:8px;background:var(--input-bg);color:var(--ink);font:inherit;font-size:.9rem;text-transform:none;letter-spacing:0;resize:vertical}
 .memoBox input:focus,.memoBox textarea:focus{border-color:var(--primary);outline:none;box-shadow:0 0 0 3px var(--primary-soft)}
 .memoBtns{display:flex;gap:8px;align-items:center;margin-top:4px}
+/* Changelog ("Was ist neu") */
+.clBox{max-width:520px;max-height:min(80dvh,680px);display:flex;flex-direction:column;padding:0;overflow:hidden}
+.clHead{display:flex;align-items:center;gap:10px;padding:16px 18px 12px;border-bottom:1px solid var(--rule)}
+.clHead h3{flex:1;margin:0}
+.clBody{overflow-y:auto;padding:6px 18px 14px;-webkit-overflow-scrolling:touch}
+.clRel{padding:12px 0;border-bottom:1px solid var(--rule)}
+.clRel:last-child{border-bottom:none}
+.clRel h4{margin:0 0 2px;font-size:.95rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.clMeta{font-size:.72rem;color:var(--muted);margin-bottom:6px}
+.clRel ul{margin:4px 0 0;padding-left:18px}
+.clRel li{font-size:.86rem;line-height:1.45;margin:3px 0}
+.clNew{font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;border-radius:99px;
+  padding:2px 8px;background:var(--primary);color:#fff}
+.clFoot{display:flex;justify-content:flex-end;padding:10px 18px 14px;border-top:1px solid var(--rule)}
 /* Konten: am PC genug Breite, damit alle Spalten (Prognose, ＋, −, Saldo) ohne Scrollen sichtbar sind */
 @media(min-width:900px){
   .cardGrid.kontenGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr))}
@@ -372,6 +386,7 @@ table.ledger td input.hasF{border-style:dashed;border-color:var(--primary)}
     <button data-tab="tabInv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17L9.5 10.5L13.5 14.5L21 6.5"/><path d="M14.5 6.5H21V13"/></svg>Investitionen</button>
     <button data-tab="tabFire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5C12 2.5 6.5 9 6.5 14A5.5 5.5 0 0 0 17.5 14C17.5 11.2 15.5 9.2 14.5 7.2C14.5 9.2 12.5 9.2 12.5 7.2C12.5 5.2 12 2.5 12 2.5Z"/></svg>FIRE</button>
     <button data-tab="tabSettings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15A1.7 1.7 0 0 0 21 12A1.7 1.7 0 0 0 19.4 9A1.7 1.7 0 0 0 17.7 6.6A1.7 1.7 0 0 0 15 5A1.7 1.7 0 0 0 12 3A1.7 1.7 0 0 0 9 5A1.7 1.7 0 0 0 6.3 6.6A1.7 1.7 0 0 0 4.6 9A1.7 1.7 0 0 0 3 12A1.7 1.7 0 0 0 4.6 15A1.7 1.7 0 0 0 6.3 17.4A1.7 1.7 0 0 0 9 19A1.7 1.7 0 0 0 12 21A1.7 1.7 0 0 0 15 19A1.7 1.7 0 0 0 17.7 17.4A1.7 1.7 0 0 0 19.4 15Z"/></svg>Einstellungen</button>
+    <button data-act="changelog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L13.8 8.2L19 10L13.8 11.8L12 17L10.2 11.8L5 10L10.2 8.2Z"/><path d="M18.5 16V21M16 18.5H21"/></svg>Was ist neu</button>
   </nav>
   <div class="appBody">
   <nav class="sidebar">
@@ -386,6 +401,7 @@ table.ledger td input.hasF{border-style:dashed;border-color:var(--primary)}
     <button data-tab="tabInv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17L9.5 10.5L13.5 14.5L21 6.5"/><path d="M14.5 6.5H21V13"/></svg>Investitionen</button>
     <button data-tab="tabFire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5C12 2.5 6.5 9 6.5 14A5.5 5.5 0 0 0 17.5 14C17.5 11.2 15.5 9.2 14.5 7.2C14.5 9.2 12.5 9.2 12.5 7.2C12.5 5.2 12 2.5 12 2.5Z"/></svg>FIRE</button>
     <button data-tab="tabSettings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15A1.7 1.7 0 0 0 21 12A1.7 1.7 0 0 0 19.4 9A1.7 1.7 0 0 0 17.7 6.6A1.7 1.7 0 0 0 15 5A1.7 1.7 0 0 0 12 3A1.7 1.7 0 0 0 9 5A1.7 1.7 0 0 0 6.3 6.6A1.7 1.7 0 0 0 4.6 9A1.7 1.7 0 0 0 3 12A1.7 1.7 0 0 0 4.6 15A1.7 1.7 0 0 0 6.3 17.4A1.7 1.7 0 0 0 9 19A1.7 1.7 0 0 0 12 21A1.7 1.7 0 0 0 15 19A1.7 1.7 0 0 0 17.7 17.4A1.7 1.7 0 0 0 19.4 15Z"/></svg>Einstellungen</button>
+    <button data-act="changelog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L13.8 8.2L19 10L13.8 11.8L12 17L10.2 11.8L5 10L10.2 8.2Z"/><path d="M18.5 16V21M16 18.5H21"/></svg>Was ist neu</button>
   </nav>
   <main>
     <section id="tabDash"></section>
@@ -632,7 +648,7 @@ if(configured){
   db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
   auth.onAuthStateChanged(async u=>{
     if(u){ uid=u.uid; $('authView').classList.add('hidden');
-      $('appView').classList.remove('hidden'); await loadAll(); checkMonthReminder(); }
+      $('appView').classList.remove('hidden'); await loadAll(); checkMonthReminder(); maybeShowChangelog(); }
     else { uid=null; $('appView').classList.add('hidden');
       $('authView').classList.remove('hidden');
       settings=defaultSettings(); years={}; openAccOptions.clear(); openFixMonths.clear(); }
@@ -682,7 +698,7 @@ let activeTab='tabDash';
 let openAccOptions=new Set(); // rein lokaler UI-Zustand (nicht gespeichert): welche Konto-Optionsmenüs offen sind
 let openFixMonths=new Set(); // rein lokaler UI-Zustand: welche Fixkosten-Positionen ihre Monats-Zuordnung offen zeigen
 const TAB_IDS=['tabDash','tabMonat','tabKonten','tabFix','tabKK','tabLohn','tabUmfragen','tabInv','tabFire','tabSettings'];
-const NAV_BTN_SEL='nav.tabs button, .sidebar button, .drawer button';
+const NAV_BTN_SEL='nav.tabs button[data-tab], .sidebar button[data-tab], .drawer button[data-tab]';
 document.querySelectorAll(NAV_BTN_SEL).forEach(b=>b.onclick=()=>{
   document.querySelectorAll(NAV_BTN_SEL).forEach(x=>x.classList.remove('on'));
   document.querySelectorAll('nav.tabs button[data-tab="'+b.dataset.tab+'"], .sidebar button[data-tab="'+b.dataset.tab+'"], .drawer button[data-tab="'+b.dataset.tab+'"]')
@@ -2000,6 +2016,8 @@ function renderSettings(){
       '<button class="miniBtn '+(settings.notifyEnabled?'':'ghost')+'" data-act="toggleNotify">'+(settings.notifyEnabled?'Aktiviert':'Aktivieren')+'</button></div>';
   }
   h+='</div>';
+  h+='<p class="sectionCap">App</p><div class="card">'+
+    '<div class="statLine"><span>Was ist neu<br><span class="hint">Version '+CL_LATEST+' · Änderungen der letzten Updates</span></span><button class="miniBtn ghost" data-act="changelog">Anzeigen</button></div></div>';
   h+='<p class="sectionCap">Daten</p><div class="card">'+
     '<div class="statLine"><span>Excel-Daten importieren<br><span class="hint">seed.json vom Gerät auswählen – nicht ins Repo hochladen!</span></span><button class="miniBtn" data-act="importSeed">Importieren</button></div>'+
     '<input type="file" id="seedFile" accept=".json,application/json" class="hidden">'+
@@ -2008,6 +2026,109 @@ function renderSettings(){
     '<div class="statLine"><span>Account unwiderruflich löschen<br><span class="hint">Löscht alle gespeicherten Daten (Konten, Fixkosten, Einstellungen etc.) und den Login selbst. Kann nicht rückgängig gemacht werden.</span></span><button class="miniBtn danger" data-act="deleteAccount">Account löschen</button></div></div>';
   $('tabSettings').innerHTML=h;
   if(auth?.currentUser) $('mailLine').textContent=auth.currentUser.email||'Google-Konto';
+}
+
+/* ================= CHANGELOG ("Was ist neu") =================
+   Pflege: Bei jeder Änderung, die Nutzer bemerken, oben einen neuen Eintrag
+   ergänzen. "v" ist die Nummer der Cache-Version in sw.js (lohnkalk-vNN):
+   sw.js hochzählen und denselben Wert hier als neuen Eintrag eintragen.
+   Ein neuer Eintrag (höheres v) öffnet das Fenster auf jedem Gerät einmal
+   automatisch; ein reiner Cache-Bump ohne neuen Eintrag nicht. */
+const CHANGELOG=[
+  {v:39,date:'2026-12-11',title:'Was ist neu?',items:[
+    'Neues Fenster „Was ist neu“: zeigt nach einem Update einmalig, was sich geändert hat, und lässt sich jederzeit über das Menü oder die Einstellungen wieder öffnen.']},
+  {v:38,date:'2026-12-11',title:'Neuer Tab „Umfragen“',items:[
+    'Neuer Tab „Umfragen“: Nebeneinkommen aus Umfrage-Portalen pro Anbieter und Monat erfassen.',
+    'Pro Monat lassen sich Überweisungen und Geschenkkarten getrennt eintragen und auswerten.',
+    'Die Anbieter-Liste gilt für alle Jahre gleichzeitig, Beträge bleiben pro Jahr getrennt.',
+    'Das Umfragen-Total erscheint in der Übersicht neben dem Jahreslohn und fliesst in die Sparquote ein.',
+    '„Aus Vorjahr übernehmen“ startet das neue Jahr sauberer: keine alten Umfragen-Beträge, Depotwerte oder 13. Lohn mehr, Startsaldi aus der Jahresend-Prognose.',
+    'Ein Knopf direkt nach einer Eingabe reagiert jetzt schon beim ersten Tippen.',
+    'Änderungen werden auch beim Wechsel in den Hintergrund und vor dem Abmelden zuverlässig gespeichert.',
+    'Vermögens-Hochrechnung und Jahresvergleich rechnen mit allen Konten bzw. dem Jahresend-Saldo.',
+    'Kleinere Verbesserungen: Enter schickt den Login ab, Zahlentastatur für Jahre und Prozente.']},
+  {v:34,date:'2026-12-06',title:'13. Lohn & Jahresende',items:[
+    'Der 13. Lohn zählt erst ab dem Auszahlungstag (Standard 10.12.) zum Nettowert.',
+    'Das Jahresend-Total rechnet einen noch ausstehenden Dezember mit ein.']},
+  {v:32,date:'2026-10-22',title:'Formeln & Kommentare',items:[
+    'Betragsfelder verstehen Formeln wie =58.4+76.5+128.8. Gespeichert wird das Ergebnis, die Formel bleibt sichtbar.',
+    'Über das Notiz-Symbol lässt sich zu jedem Betrag ein Kommentar hinterlegen.',
+    'Konten-Karten sind am PC breiter, alle Spalten sind ohne Scrollen sichtbar.']},
+  {v:31,date:'2026-09-23',title:'Genauere Sparquote',items:[
+    'Die Sparquote sinkt zu Monatsbeginn nicht mehr künstlich und stimmt mit der Summe im Konten-Tab überein.',
+    'Der 13. Lohn fehlt nicht mehr in der Summe der Einzahlungen.',
+    'Mit Tages-Sperre verschwindet der Prognose-Monat nicht mehr, sondern wird vorgetragen.',
+    'Grössere Anschaffungen unter Investitionen werden automatisch nach Datum sortiert.']},
+  {v:26,date:'2026-08-28',title:'Mobile Tabellen & Konten-Optionen',items:[
+    'Fixkosten: gewählten Übertrag pro Monat mit einem Klick auf alle 12 Monate übernehmen.',
+    'Konten lassen sich von der Sparquote ausschliessen (z. B. BVG-Vorsorge).',
+    'Tabellen auf dem Handy ohne seitliches Scrollen, Eingabefelder besser erkennbar.',
+    'Eigenen Account in den Einstellungen unwiderruflich löschen.',
+    'Wichtige Korrektur: Beim Accountwechsel bleiben keine Einstellungen des vorherigen Accounts mehr stehen.',
+    'Depotwert: leere Felder gelten als nicht erfasst, spätere Monate fliessen nicht mehr in den aktuellen Nettowert ein.',
+    'Neue Nutzer ohne Jahresdaten sehen keine leeren Ansichten mehr, grössere Startsaldi passen ins Feld.']},
+  {v:13,date:'2026-08-20',title:'FIRE-Lebenszyklus',items:[
+    'FIRE-Simulation über den ganzen Lebenszyklus: voraussichtliches FIRE-Jahr und Check, ob das Vermögen mit AHV/PK-Rente reicht.',
+    'Szenarien pessimistisch, realistisch und optimistisch mit erklärenden Tooltips.',
+    'Investitionen, FIRE und Einstellungen haben eigene Bereiche, auf dem Handy über das Menü ☰ erreichbar.']},
+  {v:11,date:'2026-08-19',title:'Neues dunkles Design',items:[
+    'Neues dunkles Design mit Seitenleiste auf grossen Bildschirmen und eigenen Icons.',
+    'Viele Korrekturen für die installierte App auf dem iPhone (Statusleiste, Ränder, Überscrollen).',
+    'Fixkosten-Positionen lassen sich von der FIRE-Berechnung ausschliessen.',
+    'Beschriftungen in Diagrammen überlappen nicht mehr.']},
+  {v:4,date:'2026-08-12',title:'Hochrechnung, FIRE & Fixkosten',items:[
+    'Vermögens-Hochrechnung mit drei Szenarien, inflationsbereinigter Linie und einstellbarem Zeitraum. Rendite nur auf Depot-Konten.',
+    'Diagramme mit Endwerten und Tooltips entlang der Linie.',
+    'FIRE-Berechnung übernimmt automatisch die Fixkosten und Kreditkarten des aktuellen Jahres.',
+    'Fixkosten-Positionen einzelnen Monaten zuordnen, übersichtliches Monatsraster.',
+    'Tages-Sperre für beliebige Konten und Lohnkonto-Abgleich mit dem Monats-Startkapital.',
+    'Depot-Wertentwicklung an die echten Investitionskonten gekoppelt.',
+    'Mehr Spalten auf breiten Bildschirmen.']},
+  {v:3,date:'2026-08-06',title:'Vorlagen & Erinnerungen',items:[
+    'Wiederkehrende Buchungsvorlagen für Monat und Fixkosten.',
+    'Depot-Wertentwicklung erfassen.',
+    'Optionale Erinnerung zu Monatsbeginn, die Zahlen einzutragen.',
+    '13. Lohn und PK/BVG in der Lohnberechnung automatisch verknüpft.']},
+  {v:1,date:'2026-07-22',title:'Modernes Redesign',items:[
+    'Komplett überarbeitetes, modernes Erscheinungsbild.',
+    '13. Lohn als eigene Zeile, Prognose fürs Jahresende und 20-Jahres-Hochrechnung.',
+    'Prozentanzeigen, Renditeoption und Übernahme von Kontoständen.',
+    'Nettolohn- und BVG-Rundung wie in der Excel-Vorlage.']}
+];
+const CL_LATEST=CHANGELOG[0].v;
+const CL_KEY='budget.changelogSeen';
+function clSeen(){ try{ return parseInt(localStorage.getItem(CL_KEY),10); }catch(e){ return NaN; } }
+function clMarkSeen(){ try{ localStorage.setItem(CL_KEY,String(CL_LATEST)); }catch(e){} }
+function fmtClDate(d){ const [y,m,dd]=d.split('-'); return +dd+'.'+(+m)+'.'+y; }
+// newSince: Einträge mit v > newSince werden als "Neu" markiert
+function openChangelog(newSince){
+  if(document.querySelector('.clBack')) return;
+  const back=document.createElement('div'); back.className='memoBack clBack';
+  let h='<div class="memoBox clBox" role="dialog" aria-modal="true" aria-labelledby="clTitle">'+
+    '<div class="clHead"><h3 id="clTitle">Was ist neu</h3><span class="pill">Version '+CL_LATEST+'</span></div><div class="clBody">';
+  CHANGELOG.forEach(r=>{
+    const isNew=newSince!=null&&r.v>newSince;
+    h+='<div class="clRel"><h4>'+esc(r.title)+(isNew?'<span class="clNew">Neu</span>':'')+'</h4>'+
+      '<div class="clMeta">Version '+r.v+' · '+fmtClDate(r.date)+'</div><ul>'+
+      r.items.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>';
+  });
+  h+='</div><div class="clFoot"><button class="miniBtn" id="clClose">Alles klar</button></div></div>';
+  back.innerHTML=h;
+  document.body.appendChild(back);
+  const close=()=>{ clMarkSeen(); back.remove(); document.removeEventListener('keydown',onKey); };
+  const onKey=e=>{ if(e.key==='Escape') close(); };
+  document.addEventListener('keydown',onKey);
+  back.addEventListener('mousedown',e=>{ if(e.target===back) close(); });
+  $('clClose').onclick=close;
+}
+// Nach dem Laden der Daten: einmal pro Gerät und Version automatisch zeigen.
+// Wer noch nie etwas gesehen hat und noch keine Daten hat (neuer Account),
+// bekommt kein Popup – die Historie ist dann nicht "neu".
+function maybeShowChangelog(){
+  const seen=clSeen();
+  if(seen>=CL_LATEST) return;
+  if(isNaN(seen)&&!Object.keys(years).length){ clMarkSeen(); return; }
+  openChangelog(isNaN(seen)?CHANGELOG[1]?.v:seen);
 }
 
 /* ================= AKTIONEN ================= */
@@ -2213,6 +2334,7 @@ async function handleAction(d){
       }
       save('settings'); renderTab(); return; }
     case 'logout': logout(); return;
+    case 'changelog': closeDrawer(); openChangelog(); return;
     case 'deleteAccount': {
       if(!confirm('Account und ALLE gespeicherten Daten wirklich unwiderruflich löschen? Das kann nicht rückgängig gemacht werden.')) return;
       const user=auth.currentUser; if(!user) return;
